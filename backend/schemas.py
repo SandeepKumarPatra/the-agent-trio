@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class EventRequest(BaseModel):
@@ -8,6 +8,19 @@ class EventRequest(BaseModel):
     date: str = Field(..., description="Target date for the event.")
     budget: float = Field(..., description="Maximum total budget allowed for the event.")
     guests: int = Field(..., description="Expected number of guests/attendees.")
+    currency: str = Field(default="INR", description="Currency code ('INR' or 'USD').")
+
+    @field_validator("currency", mode="before")
+    @classmethod
+    def _normalize_currency(cls, value: object) -> str:
+        if value is None:
+            return "INR"
+        if not isinstance(value, str):
+            raise ValueError("currency must be 'INR' or 'USD'.")
+        normalized = value.strip().upper()
+        if normalized not in {"INR", "USD"}:
+            raise ValueError("currency must be 'INR' or 'USD'.")
+        return normalized
 
 
 class ScheduleItem(BaseModel):

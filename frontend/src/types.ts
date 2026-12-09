@@ -1,10 +1,13 @@
 export type AgentName = 'Mastermind' | 'Workhorse' | "Devil's Advocate";
 
+export type CurrencyCode = 'INR' | 'USD';
+
 export interface EventRequest {
   event_type: string;
   date: string;
   budget: number;
   guests: number;
+  currency: CurrencyCode;
 }
 
 export interface ScheduleItem {
@@ -66,6 +69,8 @@ export interface WorkhorseOutputEvent {
   agent: 'Workhorse';
   iteration: number;
   data: EventPlan;
+  readiness_score?: number;
+  plan?: EventPlan;
   fallback?: boolean;
 }
 
@@ -76,6 +81,8 @@ export interface CritiqueEvent {
   data: Critique;
   deterministic_issues?: string[];
   ai_issues?: string[];
+  readiness_score?: number;
+  plan?: EventPlan;
   fallback?: boolean;
 }
 
@@ -95,6 +102,9 @@ export interface FinalPlanEvent {
   revisions_used: number;
   plan: EventPlan;
   critique: Critique;
+  readiness_score?: number;
+  initial_plan?: EventPlan;
+  score_progression?: number[];
   fallback?: boolean;
 }
 
@@ -150,6 +160,7 @@ export type FeedEntry =
       kind: 'workhorse_output';
       iteration: number;
       data: EventPlan;
+      readinessScore?: number;
       timestamp: string;
     }
   | {
@@ -159,6 +170,7 @@ export type FeedEntry =
       data: Critique;
       deterministicIssues: string[];
       aiIssues: string[];
+      readinessScore?: number;
       timestamp: string;
     }
   | {
@@ -176,5 +188,7 @@ export type FeedEntry =
       approved: boolean;
       iterations: number;
       revisionsUsed: number;
+      readinessScore?: number;
+      scoreProgression?: number[];
       timestamp: string;
     };

@@ -12,41 +12,43 @@ from backend.schemas import (
     MastermindBrief,
     ScheduleItem,
 )
-from backend.validator import validate_plan
+from backend.validator import compute_readiness_score, format_currency, validate_plan
 
 # ---------------------------------------------------------------------------
-# Preset A: College Tech Workshop (showcases full 2-iteration revision loop)
+# Preset A: College Tech Workshop (INR 25,000 tight budget; 2-iteration loop)
 # ---------------------------------------------------------------------------
 
 COLLEGE_TECH_WORKSHOP_REQUEST = EventRequest(
     event_type="College Tech Workshop",
     date="2026-12-20",
-    budget=15000.0,
+    budget=25000.0,
     guests=100,
+    currency="INR",
 )
 
 _WORKSHOP_BRIEF = MastermindBrief(
     summary=(
         "Organize a full-day, hands-on College Tech Workshop for 100 attendees on 2026-12-20 "
-        "within a tight $15,000.00 cap ($150.00/guest), prioritizing reliable Wi-Fi/power, "
-        "student-friendly catering, and zero-overlap pacing."
+        "within a tight ₹25,000 cap (₹250/guest), prioritizing reliable campus Wi-Fi/power strips, "
+        "economical Indian catering (chai, samosa, veg lunch boxes), and zero-overlap pacing."
     ),
     constraints=[
-        "Total budget_items sum must equal total_budget and must not exceed 15000.00.",
+        "Total budget_items sum must equal total_budget and must not exceed ₹25,000 (25000.00 INR).",
         "All schedule slots must use strict 24h HH:MM format with zero overlaps, including setup, check-in, breaks, and teardown.",
-        "Include dedicated non-zero catering/refreshments for 100 attendees (morning coffee, lunch, afternoon snacks).",
-        "Provision high-density Wi-Fi, surge-protected power strips, and AV checks before doors open.",
+        "Include dedicated non-zero Indian catering for 100 attendees (morning chai & samosa, veg lunch boxes, evening tea/biscuits).",
+        "Provision high-density Wi-Fi, 25 surge-protected spike busters, and AV soundcheck before doors open.",
+        "Reserve at least 3% (₹750–₹1,000) in a dedicated Contingency line item.",
     ],
     subtasks=[
-        "Book university engineering auditorium and atrium with AV and high-bandwidth Wi-Fi.",
-        "Arrange bulk campus catering (coffee/pastries, boxed lunches, afternoon snacks) within budget.",
-        "Schedule keynote, two hands-on coding labs, lunch networking, team demos, and teardown.",
-        "Assign owners for dual-lane check-in, AV/Wi-Fi stress testing, TA staffing, and cleanup.",
+        "Book college engineering auditorium and seminar atrium with projector, 4 cordless mics, and campus Wi-Fi.",
+        "Arrange bulk local campus catering (morning chai & samosa, 100 veg lunch boxes, evening chai) under ₹10,000.",
+        "Schedule keynote, two hands-on coding labs, lunch networking, team demos/certificates, and teardown.",
+        "Assign student leads for dual-lane QR check-in, spike-buster power layout, TA mentoring, and cleanup.",
     ],
     budget_guidance=[
-        "Leverage campus auditorium rates to keep venue and AV under 36% of total budget.",
-        "Use bulk boxed lunches and self-serve beverage stations to keep catering near $41/guest.",
-        "Replace expensive apparel swag with lanyards/stickers and preserve a modest contingency reserve.",
+        "Use internal college auditorium and campus AV rates to keep Venue + AV under ₹8,500.",
+        "Use local canteen/tiffin bulk rates (~₹95/guest) for morning chai/samosa, veg lunch boxes, and evening chai.",
+        "Avoid expensive custom T-shirts; use lanyard badges, 2 roll-up standees, printed certificates, and preserve ₹1,000 contingency.",
     ],
 )
 
@@ -56,13 +58,13 @@ _WORKSHOP_DRAFT_PLAN = EventPlan(
             start_time="08:00",
             end_time="08:45",
             title="Venue & AV Setup",
-            notes="Set up projector and wireless microphones in main auditorium.",
+            notes="Set up auditorium projector and wireless microphones.",
         ),
         ScheduleItem(
             start_time="08:45",
             end_time="09:00",
             title="Attendee Registration",
-            notes="Single check-in desk for 100 attendees before keynote.",
+            notes="Single check-in desk for 100 students before keynote.",
         ),
         ScheduleItem(
             start_time="09:00",
@@ -72,249 +74,239 @@ _WORKSHOP_DRAFT_PLAN = EventPlan(
         ),
         ScheduleItem(
             start_time="09:45",
-            end_time="12:00",
+            end_time="12:15",
             title="Hands-On Lab 1: Multi-Agent Workflows",
-            notes="Attendees build starter workflows on personal laptops.",
+            notes="Students build starter workflows on personal laptops.",
         ),
         ScheduleItem(
-            start_time="12:00",
-            end_time="13:00",
+            start_time="12:15",
+            end_time="13:15",
             title="Midday Break & Networking",
-            notes="Open networking hour in the engineering atrium.",
+            notes="Open networking hour in the college atrium.",
         ),
         ScheduleItem(
-            start_time="13:00",
-            end_time="15:30",
+            start_time="13:15",
+            end_time="15:45",
             title="Hands-On Lab 2: Full-Stack Deployment",
             notes="Guided deployment lab with mentor office hours.",
         ),
         ScheduleItem(
-            start_time="15:30",
-            end_time="16:30",
+            start_time="15:45",
+            end_time="16:45",
             title="Team Demo Showcase & Q&A",
             notes="Student teams share live demos and take audience questions.",
         ),
         ScheduleItem(
-            start_time="16:30",
-            end_time="17:15",
+            start_time="16:45",
+            end_time="17:30",
             title="Closing Remarks & Teardown",
             notes="Wrap-up survey and pack AV gear.",
         ),
     ],
     budget_items=[
-        BudgetItem(category="Venue", item="University Engineering Auditorium Rental", cost=3800.0),
-        BudgetItem(category="AV", item="Projector, Wireless Mics & Livestream Rig", cost=2600.0),
-        BudgetItem(category="Speakers", item="Guest Instructor Honoraria & Travel", cost=4200.0),
-        BudgetItem(category="Swag", item="Custom Hoodies & Branded Notebooks (100x)", cost=3400.0),
-        BudgetItem(category="Marketing", item="Campus Posters, Flyers & Digital Ads", cost=1100.0),
-        BudgetItem(category="Operations", item="Badges, Signage & Registration Supplies", cost=750.0),
+        BudgetItem(category="Venue", item="College Auditorium Hall Rental (Full Day)", cost=6000.0),
+        BudgetItem(category="AV", item="Projector, 2 Cordless Mics & PA System Rental", cost=4500.0),
+        BudgetItem(category="Speakers", item="Guest Speaker Travel & Memento Honorarium", cost=4500.0),
+        BudgetItem(category="Swag", item="Custom Workshop T-Shirts & Branded Notebooks (100x)", cost=7500.0),
+        BudgetItem(category="Branding", item="Stage Flex Backdrop, 2 Standees & Posters", cost=2600.0),
+        BudgetItem(category="Operations", item="Badges, Printed Certificates & Desk Stationery", cost=1500.0),
     ],
-    total_budget=15850.0,
+    total_budget=26600.0,
     checklist=[
-        ChecklistItem(task="Confirm auditorium booking and AV contract", owner="Logistics Lead", done=False),
-        ChecklistItem(task="Coordinate speaker slide decks and lab repos", owner="Program Lead", done=False),
-        ChecklistItem(task="Order workshop swag and attendee badges", owner="Marketing Coordinator", done=False),
+        ChecklistItem(task="Confirm auditorium booking and PA system rental", owner="Logistics Lead", done=False),
+        ChecklistItem(task="Coordinate speaker slide decks and lab GitHub repos", owner="Program Lead", done=False),
+        ChecklistItem(task="Order custom workshop T-shirts and attendee badges", owner="Marketing Coordinator", done=False),
         ChecklistItem(task="Print directional signage for check-in desk", owner="Volunteer Lead", done=False),
     ],
 )
 
 _WORKSHOP_DRAFT_AI_ISSUES = [
-    "[AI Critique] Only 15 minutes (08:45-09:00) is allocated for registering 100 attendees with laptops; expand check-in to 30 minutes with dual lanes to prevent bottlenecks.",
-    "[AI Critique] Hands-on coding labs for 100 laptops lack dedicated power-strip distribution, Wi-Fi load testing, and an afternoon refreshment break.",
-    "[AI Critique] Custom hoodies ($3,400.00) crowd out essential catering and contingency funds; replace with low-cost lanyards and stickers.",
+    "[AI Critique] Only 15 minutes (08:45-09:00) is allocated for registering 100 attendees with laptops; expand check-in to 35 minutes with dual lanes to prevent lobby queues.",
+    "[AI Critique] Hands-on coding labs for 100 laptops lack surge-protected spike busters, campus Wi-Fi load testing, and an afternoon chai & samosa break.",
+    "[AI Critique] Custom T-shirts (₹7,500) push the plan over budget and crowd out essential morning chai/samosa, veg lunch boxes, and a contingency reserve; replace with lanyards and certificates.",
 ]
 
 _WORKSHOP_FINAL_PLAN = EventPlan(
     schedule=[
         ScheduleItem(
-            start_time="07:45",
-            end_time="08:30",
-            title="Venue, Power & Wi-Fi Stress Test",
-            notes="Deploy 25 surge-protected power strips, test 100-device Wi-Fi capacity, and verify projector and wireless mics.",
+            start_time="08:00",
+            end_time="08:45",
+            title="Venue, Spike-Buster Power & Wi-Fi Stress Test",
+            notes="Lay 25 surge-protected spike busters across rows, test 100-device campus Wi-Fi load, and check projector plus 4 cordless mics.",
         ),
         ScheduleItem(
-            start_time="08:30",
-            end_time="09:00",
-            title="Attendee Check-In & Morning Coffee",
-            notes="Two-lane QR badge check-in for 100 attendees with self-serve coffee, tea, and pastries.",
+            start_time="08:45",
+            end_time="09:20",
+            title="Dual-Lane Check-In & Morning Chai/Samosa",
+            notes="Two-lane QR registration desk for 100 students with hot masala chai, samosas, and packaged water.",
         ),
         ScheduleItem(
-            start_time="09:00",
-            end_time="09:45",
+            start_time="09:20",
+            end_time="10:00",
             title="Opening Keynote: Applied AI Architecture",
-            notes="Welcome remarks, workshop objectives, and live multi-agent architecture walkthrough.",
+            notes="Welcome remarks, workshop goals, and live multi-agent architecture walkthrough.",
         ),
         ScheduleItem(
-            start_time="09:45",
-            end_time="11:45",
+            start_time="10:00",
+            end_time="12:30",
             title="Hands-On Lab 1: Multi-Agent Workflows",
-            notes="Guided coding session with 6 roaming student TAs assisting attendees on starter repos.",
+            notes="Guided coding session with 6 student volunteers assisting attendees on starter repos.",
         ),
         ScheduleItem(
-            start_time="11:45",
-            end_time="12:45",
-            title="Catered Lunch & Peer Networking",
-            notes="Buffet boxed lunches (including vegetarian, vegan, and gluten-free options) in the engineering atrium.",
+            start_time="12:30",
+            end_time="13:30",
+            title="Veg Lunch Boxes & Peer Networking",
+            notes="Packed hot veg lunch boxes (roti, paneer sabzi, dal, jeera rice, sweet) served in the seminar atrium.",
         ),
         ScheduleItem(
-            start_time="12:45",
-            end_time="14:30",
-            title="Hands-On Lab 2: Tooling, Testing & Evaluation",
-            notes="Pair programming lab focused on deterministic validators and API streaming.",
+            start_time="13:30",
+            end_time="15:30",
+            title="Hands-On Lab 2: Tooling, Validators & Deployment",
+            notes="Pair-programming lab focused on deterministic validators and live API streaming.",
         ),
         ScheduleItem(
-            start_time="14:30",
-            end_time="14:50",
-            title="Afternoon Refreshment Break",
-            notes="Cold beverages, fruit, and energy snacks to keep momentum high before team demos.",
+            start_time="15:30",
+            end_time="15:50",
+            title="Evening Chai & Snacks Break",
+            notes="Hot chai, filter coffee, and biscuits/namkeen to recharge before team demos.",
         ),
         ScheduleItem(
-            start_time="14:50",
-            end_time="16:00",
-            title="Team Lightning Demos & Mentor Feedback",
-            notes="Selected student teams present 4-minute prototypes with live panel Q&A.",
+            start_time="15:50",
+            end_time="16:50",
+            title="Team Lightning Demos & Certificate Distribution",
+            notes="Selected student teams present 4-minute prototypes followed by printed/e-certificate distribution.",
         ),
         ScheduleItem(
-            start_time="16:00",
-            end_time="16:30",
-            title="Closing Awards & Feedback Survey",
-            notes="Wrap-up remarks, QR feedback collection, and open-source resource links.",
-        ),
-        ScheduleItem(
-            start_time="16:30",
-            end_time="17:15",
+            start_time="16:50",
+            end_time="17:30",
             title="Venue Teardown & Equipment Return",
-            notes="Collect rental power strips, clear catering waste, and complete venue sign-off.",
+            notes="Collect spike busters, clear catering waste, return AV gear, and sign off with auditorium caretaker.",
         ),
     ],
     budget_items=[
-        BudgetItem(category="Venue", item="University Engineering Auditorium (Full Day + Atrium)", cost=3200.0),
-        BudgetItem(category="AV & IT", item="Projector, Audio Tech, Wi-Fi Boost & 25 Power Strips", cost=2100.0),
-        BudgetItem(category="Catering", item="Morning Coffee/Pastries, 100 Boxed Lunches & Afternoon Snacks", cost=4100.0),
-        BudgetItem(category="Speakers", item="Guest Instructor Stipends & Local Transit", cost=3000.0),
-        BudgetItem(category="Swag & Print", item="Lanyards, Sticker Packs, Badges & Directional Signage", cost=950.0),
-        BudgetItem(category="Marketing", item="Campus Digital Screens & Department Outreach", cost=600.0),
-        BudgetItem(category="Contingency", item="On-Site Emergency & Supplies Reserve", cost=900.0),
+        BudgetItem(category="Venue", item="College Auditorium & Seminar Atrium (Full Day Campus Booking)", cost=4500.0),
+        BudgetItem(category="AV & Power", item="Projector, 4 Cordless Mics, PA System & 25 Spike Busters", cost=3500.0),
+        BudgetItem(category="Catering", item="Morning Chai & Samosa, Veg Lunch Boxes & Evening Chai (100 Pax)", cost=9500.0),
+        BudgetItem(category="Speakers", item="Guest Speaker Local Transit, Memento & Honorarium", cost=3000.0),
+        BudgetItem(category="Print & Certificates", item="2 Roll-up Standees, Lanyard Badges & Printed Certificates", cost=2000.0),
+        BudgetItem(category="Operations", item="Student Volunteer Stipends & Registration Desk Kit", cost=1250.0),
+        BudgetItem(category="Contingency", item="On-Site Emergency & Extra Refreshments Reserve", cost=1000.0),
     ],
-    total_budget=14850.0,
+    total_budget=24750.0,
     checklist=[
-        ChecklistItem(task="Finalize auditorium contract and campus IT Wi-Fi load-test ticket", owner="Logistics Lead", done=False),
-        ChecklistItem(task="Confirm catering order for 100 guests including dietary accommodations", owner="Catering Coordinator", done=False),
-        ChecklistItem(task="Rent 25 power strips, extension cords, and gaffer tape for lab rows", owner="AV & Tech Lead", done=False),
+        ChecklistItem(task="Confirm college auditorium slot and campus IT Wi-Fi load-test ticket", owner="Logistics Lead", done=False),
+        ChecklistItem(task="Lock canteen catering count for 100 pax (chai/samosa + veg lunch boxes)", owner="Catering Coordinator", done=False),
+        ChecklistItem(task="Arrange 25 spike busters, extension cords, and gaffer tape for lab seating", owner="AV & Tech Lead", done=False),
         ChecklistItem(task="Publish workshop GitHub repo and pre-event setup guide to registrants", owner="Program Lead", done=False),
-        ChecklistItem(task="Prepare dual-lane QR check-in tablets and printed name badges", owner="Registration Lead", done=False),
-        ChecklistItem(task="Recruit and brief 6 student TAs for roaming lab debugging", owner="Volunteer Coordinator", done=False),
-        ChecklistItem(task="Stage directional signage from main campus entrance to auditorium", owner="Operations Lead", done=False),
-        ChecklistItem(task="Execute 16:30 teardown checklist and return rental equipment", owner="Logistics Lead", done=False),
+        ChecklistItem(task="Prepare dual-lane QR check-in sheets, badges, and printed certificates", owner="Registration Lead", done=False),
+        ChecklistItem(task="Brief 6 student volunteers for roaming debugging and crowd flow", owner="Volunteer Coordinator", done=False),
+        ChecklistItem(task="Place 2 roll-up standees and directional signage at college gate and atrium", owner="Operations Lead", done=False),
+        ChecklistItem(task="Complete 16:50 teardown checklist and return rented AV/power gear", owner="Logistics Lead", done=False),
     ],
 )
 
 # ---------------------------------------------------------------------------
-# Preset B: Startup Product Launch Mixer (clean first-pass approval)
+# Preset B: Startup Demo Day Mixer (INR 60,000 budget; clean first-pass approval)
 # ---------------------------------------------------------------------------
 
 STARTUP_MIXER_REQUEST = EventRequest(
-    event_type="Startup Product Launch Mixer",
+    event_type="Startup Demo Day Mixer",
     date="2026-12-28",
-    budget=25000.0,
+    budget=60000.0,
     guests=60,
+    currency="INR",
 )
 
 _MIXER_BRIEF = MastermindBrief(
     summary=(
-        "Deliver a high-impact evening Startup Product Launch Mixer for 60 VIP guests, "
-        "investors, and press on 2026-12-28 within $25,000.00 ($416.67/guest), centering on "
-        "a crisp live product demo, curated hospitality, and media-ready AV."
+        "Deliver a crisp evening Startup Demo Day Mixer for 60 founders, angel investors, "
+        "and ecosystem partners on 2026-12-28 within ₹60,000 (₹1,000/guest), centering on "
+        "live startup demos, curated Indian hospitality, and reliable AV."
     ),
     constraints=[
-        "Total budget_items sum must equal total_budget and stay within 25000.00.",
-        "Schedule must use strict 24h HH:MM slots with zero overlaps from load-in through strike.",
-        "Include upscale food and hosted beverage service appropriate for 60 evening mixer guests.",
+        "Total budget_items sum must equal total_budget and stay within ₹60,000 (60000.00 INR).",
+        "Schedule must use strict 24h HH:MM slots with zero overlaps from load-in through pack-out.",
+        "Include quality Indian catering and beverage service (chai/coffee, starters, buffet dinner) for 60 evening guests.",
         "Schedule dedicated AV soundcheck and offline backup demo rehearsal prior to guest arrival.",
+        "Maintain at least a 3% Contingency Reserve (₹1,800–₹2,000) for overtime or last-minute AV needs.",
     ],
     subtasks=[
-        "Secure downtown loft venue with cocktail seating, demo stage, and ambient lighting.",
-        "Book chef-curated hors d'oeuvres, grazing table, and hosted craft bar for 60 guests.",
-        "Sequence load-in, AV rehearsal, VIP doors open, keynote/demo, Q&A, interactive kiosks, and strike.",
-        "Assign owners for tablet VIP check-in, demo failover, press photography, and venue closeout.",
+        "Book coworking/incubator event hall and terrace lounge with demo stage and cocktail tables.",
+        "Arrange veg starters (paneer tikka, mini samosas), buffet dinner, and artisanal chai/coffee & mocktail bar.",
+        "Sequence load-in, AV rehearsal, investor check-in, startup pitches, Q&A, demo kiosks, and pack-out.",
+        "Assign owners for QR/tablet check-in, live demo failover, photography/reel capture, and venue closeout.",
     ],
     budget_guidance=[
-        "Allocate roughly 29% to venue buyout, 34% to culinary/bar hospitality, and 14% to AV.",
-        "Invest in photography/video capture and interactive demo kiosks to maximize launch ROI.",
-        "Keep a modest contingency reserve for bar overage or last-minute AV needs.",
+        "Keep coworking/incubator evening venue buyout near 27% (₹16,000) and hospitality near 37.5% (₹22,500).",
+        "Allocate ₹7,500 to LED screen/projector, collar mics, and stage lighting plus ₹5,500 for photo/reel coverage.",
+        "Keep branding lean with a stage flex backdrop and 4 standees (₹3,000) and reserve ₹2,000 for contingency.",
     ],
 )
 
 _MIXER_FINAL_PLAN = EventPlan(
     schedule=[
         ScheduleItem(
-            start_time="16:00",
+            start_time="16:30",
             end_time="17:30",
-            title="Venue Load-In, Staging & Lighting Setup",
-            notes="Arrange cocktail high-tops, branded step-and-repeat backdrop, 3 demo kiosks, and warm uplighting.",
+            title="Venue Load-In, Staging & Demo Kiosk Setup",
+            notes="Arrange high-top networking tables, stage flex backdrop, 4 standees, and 3 startup demo kiosks.",
         ),
         ScheduleItem(
             start_time="17:30",
             end_time="18:15",
             title="AV Soundcheck & Live Demo Rehearsal",
-            notes="Test wireless lapel mics, 4K LED wall, LTE failover hotspot, and pre-recorded backup demo.",
+            notes="Test wireless collar mics, LED screen/projector, 5G backup hotspot, and offline backup demo videos.",
         ),
         ScheduleItem(
             start_time="18:15",
             end_time="19:00",
-            title="VIP Doors Open, Check-In & Welcome Drinks",
-            notes="Tablet check-in, press badge pickup, passed appetizers, and signature welcome cocktails.",
+            title="Founder & Investor Check-In + Welcome Chai/Coffee",
+            notes="Tablet badge check-in with artisanal masala chai, filter coffee, and welcome mocktails.",
         ),
         ScheduleItem(
             start_time="19:00",
-            end_time="19:35",
-            title="Founder Keynote & Live Product Launch Demo",
-            notes="15-minute product vision keynote followed by a 20-minute live end-to-end walkthrough.",
+            end_time="20:00",
+            title="Welcome Address & Startup Demo Pitches",
+            notes="Opening remarks followed by 5 curated 8-minute live startup product demos.",
         ),
         ScheduleItem(
-            start_time="19:35",
-            end_time="19:55",
-            title="Customer Panel & Audience Q&A",
-            notes="Design-partner fireside chat with two moderated handheld mics for investor and press Q&A.",
+            start_time="20:00",
+            end_time="20:30",
+            title="Investor Fireside Q&A Panel",
+            notes="Moderated angel and seed investor discussion with two handheld audience Q&A mics.",
         ),
         ScheduleItem(
-            start_time="19:55",
-            end_time="21:30",
-            title="Interactive Demo Stations & Networking Mixer",
-            notes="3 hands-on product kiosks staffed by engineers alongside heavy hors d'oeuvres and craft bar.",
-        ),
-        ScheduleItem(
-            start_time="21:30",
+            start_time="20:30",
             end_time="22:00",
-            title="Last Call, VIP Gift Bags & Departures",
-            notes="Distribute launch gift kits and capture final attendee follow-up scans.",
+            title="Interactive Demo Kiosks, Buffet Dinner & Mixer",
+            notes="Hands-on founder booths alongside paneer tikka, mini samosas, veg buffet dinner, and mocktail bar.",
         ),
         ScheduleItem(
             start_time="22:00",
-            end_time="23:00",
-            title="Strike, Gear Pack-Out & Venue Walkthrough",
-            notes="Pack demo hardware, settle final bar invoice, and complete venue manager sign-off.",
+            end_time="22:45",
+            title="Closing, Pack-Out & Venue Walkthrough",
+            notes="Pack demo hardware, settle catering count, and complete incubator venue manager sign-off.",
         ),
     ],
     budget_items=[
-        BudgetItem(category="Venue", item="Downtown Loft Event Space (Evening Buyout + Furniture)", cost=7200.0),
-        BudgetItem(category="Catering", item="Passed Hors d'Oeuvres, Grazing Table & Chef Station (60 Guests)", cost=5400.0),
-        BudgetItem(category="Beverage", item="3.5-Hour Hosted Craft Bar, Mocktails & Bartender Staffing", cost=3100.0),
-        BudgetItem(category="AV & Production", item="4K LED Wall, Stage Audio, Uplighting & Demo Kiosk Screens", cost=3600.0),
-        BudgetItem(category="Media", item="Event Photographer, Highlight Videographer & Press Kits", cost=2200.0),
-        BudgetItem(category="Branding & Swag", item="Step-and-Repeat Banner, Signage & 60 VIP Gift Kits", cost=1500.0),
-        BudgetItem(category="Staffing", item="Check-In Hosts, Coat Check & On-Site Event Producer", cost=800.0),
-        BudgetItem(category="Contingency", item="Overtime, Valet Validation & Contingency Reserve", cost=600.0),
+        BudgetItem(category="Venue", item="Coworking & Incubator Event Hall + Terrace Lounge (Evening Buyout)", cost=16000.0),
+        BudgetItem(category="Catering", item="Paneer Tikka, Mini Samosas, Veg Starters & Buffet Dinner (60 Pax)", cost=18000.0),
+        BudgetItem(category="Beverage", item="Artisanal Chai & Filter Coffee Bar, Mocktails & Packaged Water", cost=4500.0),
+        BudgetItem(category="AV & Production", item="LED Screen/Projector, Collar Mics, Stage Lighting & Demo Backup", cost=7500.0),
+        BudgetItem(category="Media", item="Event Photographer & Highlight Reel Videographer", cost=5500.0),
+        BudgetItem(category="Branding & Print", item="Stage Flex Backdrop, 4 Roll-up Standees, Passes & Lanyards", cost=3000.0),
+        BudgetItem(category="Staffing", item="Check-in Coordinators, Emcee & Housekeeping Support", cost=2000.0),
+        BudgetItem(category="Contingency", item="Overtime & On-Site Emergency Reserve", cost=2000.0),
     ],
-    total_budget=24400.0,
+    total_budget=58500.0,
     checklist=[
-        ChecklistItem(task="Sign loft venue buyout contract and submit certificate of insurance", owner="Event Producer", done=False),
-        ChecklistItem(task="Lock final menu, allergen labels, and bar package for 60 guests", owner="Hospitality Lead", done=False),
-        ChecklistItem(task="Verify live demo environment and stage offline backup video on presentation laptop", owner="CTO / Demo Lead", done=False),
-        ChecklistItem(task="Deliver branded step-and-repeat, signage, and 60 VIP launch kits to venue", owner="Brand Marketing Lead", done=False),
-        ChecklistItem(task="Confirm photographer and videographer shot list for keynote and crowd moments", owner="PR & Media Lead", done=False),
-        ChecklistItem(task="Sync VIP, investor, and press guest list into tablet check-in app", owner="Guest Relations Lead", done=False),
-        ChecklistItem(task="Conduct 22:30 final venue walkthrough and secure demo kiosk hardware", owner="Event Producer", done=False),
+        ChecklistItem(task="Finalize incubator hall buyout and evening terrace access permit", owner="Event Producer", done=False),
+        ChecklistItem(task="Confirm veg starters, dinner menu, and chai/mocktail bar for 60 guests", owner="Hospitality Lead", done=False),
+        ChecklistItem(task="Verify live demo Wi-Fi, 5G hotspot failover, and offline backup pitch videos", owner="Tech & Demo Lead", done=False),
+        ChecklistItem(task="Print stage flex backdrop, 4 standees, and 60 founder/investor passes", owner="Brand Coordinator", done=False),
+        ChecklistItem(task="Brief photographer and videographer on pitch stage and networking shot list", owner="Media Lead", done=False),
+        ChecklistItem(task="Sync RSVP list of founders and investors into check-in tablet", owner="Guest Relations Lead", done=False),
+        ChecklistItem(task="Execute 22:00 pack-out checklist and close out venue invoice", owner="Event Producer", done=False),
     ],
 )
 
@@ -327,8 +319,8 @@ CACHED_PRESETS: dict[str, dict[str, Any]] = {
         "draft_ai_issues": _WORKSHOP_DRAFT_AI_ISSUES,
         "final_plan": _WORKSHOP_FINAL_PLAN,
     },
-    "startup_product_launch_mixer": {
-        "name": "Startup Product Launch Mixer",
+    "startup_demo_day_mixer": {
+        "name": "Startup Demo Day Mixer",
         "request": STARTUP_MIXER_REQUEST,
         "brief": _MIXER_BRIEF,
         "draft_plan": None,
@@ -349,7 +341,7 @@ def _select_preset_key(req: EventRequest) -> str:
     if workshop_hits > mixer_hits:
         return "college_tech_workshop"
     if mixer_hits > workshop_hits:
-        return "startup_product_launch_mixer"
+        return "startup_demo_day_mixer"
 
     best_key = "college_tech_workshop"
     best_distance = float("inf")
@@ -399,6 +391,39 @@ def _scale_plan_budget(plan: EventPlan, target_budget: float, preset_budget: flo
     )
 
 
+def _adapt_brief_for_request(brief: MastermindBrief, req: EventRequest, preset_req: EventRequest) -> MastermindBrief:
+    """Adjust currency labels in the cached MastermindBrief when caller uses a different currency or budget."""
+    if req.currency == preset_req.currency and abs(req.budget - preset_req.budget) <= 0.01:
+        return brief
+    formatted_cap = format_currency(req.budget, req.currency)
+    per_guest = format_currency(req.budget / max(req.guests, 1), req.currency)
+    return MastermindBrief(
+        summary=(
+            f"Plan {req.event_type} for {req.guests} guests on {req.date} within a budget cap of "
+            f"{formatted_cap} ({per_guest}/guest in {req.currency}), ensuring realistic pricing, "
+            "complete logistics, and zero schedule overlaps."
+        ),
+        constraints=[
+            f"Total budget_items sum must equal total_budget and must not exceed {formatted_cap} ({req.budget:.2f} {req.currency}).",
+            *brief.constraints[1:],
+        ],
+        subtasks=brief.subtasks,
+        budget_guidance=brief.budget_guidance,
+    )
+
+
+def _scale_draft_if_needed(
+    draft_plan: EventPlan,
+    req: EventRequest,
+    preset_req: EventRequest,
+) -> EventPlan:
+    """Keep Preset 1 draft exceeding budget in INR <= 26.6k, or scale cleanly for USD/larger budgets."""
+    if req.currency == preset_req.currency and req.budget <= draft_plan.total_budget - 0.01:
+        return draft_plan
+    target_over_budget = round(max(req.budget * 1.07, 100.0), 2)
+    return _scale_plan_budget(draft_plan, target_over_budget, draft_plan.total_budget)
+
+
 def get_fallback_stream(
     req: EventRequest,
     reason: str | None = None,
@@ -408,11 +433,12 @@ def get_fallback_stream(
     preset = CACHED_PRESETS[preset_key]
     preset_req: EventRequest = preset["request"]
     preset_name: str = preset["name"]
-    brief: MastermindBrief = preset["brief"]
-    draft_plan: EventPlan | None = preset["draft_plan"]
+    brief: MastermindBrief = _adapt_brief_for_request(preset["brief"], req, preset_req)
+    raw_draft_plan: EventPlan | None = preset["draft_plan"]
     draft_ai_issues: list[str] = list(preset["draft_ai_issues"])
     final_plan: EventPlan = _scale_plan_budget(preset["final_plan"], req.budget, preset_req.budget)
 
+    formatted_budget = format_currency(req.budget, req.currency)
     mode_note = f"Fallback Demo Mode ({preset_name} preset)"
     if reason:
         short_reason = reason.strip().splitlines()[0][:120]
@@ -425,7 +451,7 @@ def get_fallback_stream(
         "fallback": True,
         "message": (
             f"[{mode_note}] Analyzing constraints for {req.event_type} "
-            f"({req.guests} guests, budget {req.budget:.2f})."
+            f"({req.guests} guests, budget {formatted_budget})."
         ),
     }
     yield {
@@ -436,8 +462,19 @@ def get_fallback_stream(
         "data": brief.model_dump(),
     }
 
-    if draft_plan is not None:
-        # Showcase iteration 0 draft -> Devil's Advocate critique -> revision_triggered -> iteration 1 fix.
+    initial_plan: EventPlan
+    score_progression: list[int] = []
+
+    if raw_draft_plan is not None:
+        draft_plan = _scale_draft_if_needed(raw_draft_plan, req, preset_req)
+        initial_plan = draft_plan
+        draft_dict = draft_plan.model_dump()
+        draft_det_issues = validate_plan(draft_plan, req)
+        if not draft_det_issues and raw_draft_plan is _WORKSHOP_DRAFT_PLAN:
+            draft_det_issues = validate_plan(draft_plan, preset_req)
+
+        draft_workhorse_score = compute_readiness_score(draft_plan, req, draft_det_issues)
+
         yield {
             "event": "agent_start",
             "agent": "Workhorse",
@@ -450,16 +487,15 @@ def get_fallback_stream(
             "agent": "Workhorse",
             "iteration": 0,
             "fallback": True,
-            "data": draft_plan.model_dump(),
+            "data": draft_dict,
+            "plan": draft_dict,
+            "readiness_score": draft_workhorse_score,
         }
-
-        draft_det_issues = validate_plan(draft_plan, req)
-        if not draft_det_issues and draft_plan is _WORKSHOP_DRAFT_PLAN:
-            # Ensure deterministic validation runs against the preset request if custom budget > draft sum.
-            draft_det_issues = validate_plan(draft_plan, preset_req)
 
         draft_merged = draft_det_issues + draft_ai_issues
         draft_critique = Critique(approved=(len(draft_merged) == 0), issues=draft_merged)
+        draft_critique_score = compute_readiness_score(draft_plan, req, draft_critique.issues)
+        score_progression.append(draft_critique_score)
 
         yield {
             "event": "agent_start",
@@ -476,6 +512,8 @@ def get_fallback_stream(
             "data": draft_critique.model_dump(),
             "deterministic_issues": draft_det_issues,
             "ai_issues": draft_ai_issues,
+            "readiness_score": draft_critique_score,
+            "plan": draft_dict,
         }
 
         yield {
@@ -497,6 +535,7 @@ def get_fallback_stream(
         }
     else:
         final_iter = 0
+        initial_plan = final_plan
         yield {
             "event": "agent_start",
             "agent": "Workhorse",
@@ -505,17 +544,23 @@ def get_fallback_stream(
             "message": f"[Fallback Demo] Generating initial plan for {req.event_type}.",
         }
 
+    final_dict = final_plan.model_dump()
+    final_det_issues = validate_plan(final_plan, req)
+    final_workhorse_score = compute_readiness_score(final_plan, req, final_det_issues)
     yield {
         "event": "agent_output",
         "agent": "Workhorse",
         "iteration": final_iter,
         "fallback": True,
-        "data": final_plan.model_dump(),
+        "data": final_dict,
+        "plan": final_dict,
+        "readiness_score": final_workhorse_score,
     }
 
-    final_det_issues = validate_plan(final_plan, req)
     final_ai_issues: list[str] = []
     final_critique = Critique(approved=(len(final_det_issues) == 0), issues=final_det_issues)
+    final_critique_score = compute_readiness_score(final_plan, req, final_critique.issues)
+    score_progression.append(final_critique_score)
 
     yield {
         "event": "agent_start",
@@ -532,6 +577,8 @@ def get_fallback_stream(
         "data": final_critique.model_dump(),
         "deterministic_issues": final_det_issues,
         "ai_issues": final_ai_issues,
+        "readiness_score": final_critique_score,
+        "plan": final_dict,
     }
 
     yield {
@@ -541,6 +588,9 @@ def get_fallback_stream(
         "revisions_used": final_iter,
         "fallback": True,
         "message": f"Completed via {mode_note}.",
-        "plan": final_plan.model_dump(),
+        "plan": final_dict,
+        "initial_plan": initial_plan.model_dump(),
         "critique": final_critique.model_dump(),
+        "score_progression": score_progression,
+        "readiness_score": score_progression[-1],
     }

@@ -1,32 +1,46 @@
 import type { FormEvent } from 'react';
-import { Calendar, DollarSign, Loader2, Play, Sparkles, Square, Users, Zap } from 'lucide-react';
-import type { DemoPreset, EventRequest } from '../types';
+import { motion } from 'framer-motion';
+import {
+  Calendar,
+  DollarSign,
+  IndianRupee,
+  Loader2,
+  Play,
+  Sparkles,
+  Square,
+  Users,
+  Zap,
+} from 'lucide-react';
+import type { CurrencyCode, DemoPreset, EventRequest } from '../types';
+import { formatCurrency } from '../utils/formatters';
 
 export const DEMO_PRESETS: DemoPreset[] = [
   {
     id: 'college-tech-workshop',
     label: 'College Tech Workshop',
     badge: "Triggers Devil's Advocate Critique & Revision",
-    description: '100 guests · $15,000 tight budget ($150/guest) · 2026-12-20',
+    description: '100 guests · ₹25,000 tight budget (₹250/guest) · 2026-12-20',
     highlightRevision: true,
     request: {
       event_type: 'College Tech Workshop',
       date: '2026-12-20',
-      budget: 15000,
+      budget: 25000,
       guests: 100,
+      currency: 'INR',
     },
   },
   {
-    id: 'startup-launch-mixer',
-    label: 'Startup Product Launch Mixer',
+    id: 'startup-demo-day-mixer',
+    label: 'Startup Demo Day Mixer',
     badge: 'Balanced Budget Preset',
-    description: '60 guests · $25,000 budget (~$417/guest) · 2026-12-28',
+    description: '60 guests · ₹60,000 budget (₹1,000/guest) · 2026-12-28',
     highlightRevision: false,
     request: {
-      event_type: 'Startup Product Launch Mixer',
+      event_type: 'Startup Demo Day Mixer',
       date: '2026-12-28',
-      budget: 25000,
+      budget: 60000,
       guests: 60,
+      currency: 'INR',
     },
   },
 ];
@@ -38,6 +52,11 @@ interface EventInputFormProps {
   onSubmit: (request: EventRequest) => void;
   onCancel: () => void;
 }
+
+const CURRENCY_OPTIONS: Array<{ code: CurrencyCode; label: string }> = [
+  { code: 'INR', label: '₹ INR' },
+  { code: 'USD', label: '$ USD' },
+];
 
 export function EventInputForm({
   form,
@@ -63,7 +82,13 @@ export function EventInputForm({
     }
   };
 
+  const handleCurrencyChange = (currency: CurrencyCode) => {
+    if (isStreaming || form.currency === currency) return;
+    onChange({ ...form, currency });
+  };
+
   const perGuest = form.guests > 0 && form.budget > 0 ? form.budget / form.guests : 0;
+  const CurrencyIcon = form.currency === 'INR' ? IndianRupee : DollarSign;
 
   return (
     <section className="rounded-2xl border border-zinc-800/90 bg-zinc-900/65 p-5 shadow-xl shadow-black/30 backdrop-blur-md sm:p-6">
@@ -77,14 +102,48 @@ export function EventInputForm({
             Configure your event brief or launch a one-click demo scenario below.
           </p>
         </div>
-        {perGuest > 0 && (
-          <div className="inline-flex items-center gap-1.5 self-start rounded-full border border-zinc-700/80 bg-zinc-950/70 px-3 py-1 text-xs text-zinc-300 sm:self-auto">
-            <span className="text-zinc-500">Per-guest cap:</span>
-            <span className="font-mono font-medium text-indigo-300">
-              ${perGuest.toFixed(2)}
-            </span>
+
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          {/* Currency Toggle */}
+          <div
+            role="group"
+            aria-label="Currency selector"
+            className="inline-flex rounded-full border border-zinc-800 bg-zinc-950/85 p-0.5"
+          >
+            {CURRENCY_OPTIONS.map((option) => {
+              const active = form.currency === option.code;
+              return (
+                <button
+                  key={option.code}
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() => handleCurrencyChange(option.code)}
+                  className={`relative rounded-full px-3 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                    active ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="currency-pill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                      className="absolute inset-0 rounded-full bg-indigo-500 shadow-sm shadow-indigo-500/30"
+                    />
+                  )}
+                  <span className="relative z-10">{option.label}</span>
+                </button>
+              );
+            })}
           </div>
-        )}
+
+          {perGuest > 0 && (
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700/80 bg-zinc-950/70 px-3 py-1 text-xs text-zinc-300">
+              <span className="text-zinc-500">Per-guest cap:</span>
+              <span className="font-mono font-medium text-indigo-300">
+                {formatCurrency(perGuest, form.currency)}
+              </span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* One-Click Demo Presets */}
@@ -99,15 +158,18 @@ export function EventInputForm({
               form.event_type === preset.request.event_type &&
               form.budget === preset.request.budget &&
               form.guests === preset.request.guests &&
-              form.date === preset.request.date;
+              form.date === preset.request.date &&
+              form.currency === preset.request.currency;
 
             return (
-              <button
+              <motion.button
                 key={preset.id}
                 type="button"
                 disabled={isStreaming}
+                whileHover={isStreaming ? undefined : { y: -1 }}
+                whileTap={isStreaming ? undefined : { scale: 0.99 }}
                 onClick={() => handlePresetClick(preset)}
-                className={`group relative flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-all disabled:cursor-not-allowed disabled:opacity-55 ${
+                className={`group relative flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${
                   isSelected
                     ? 'border-indigo-500/60 bg-indigo-500/10 shadow-sm shadow-indigo-500/10'
                     : 'border-zinc-800 bg-zinc-950/55 hover:border-zinc-700 hover:bg-zinc-900/90'
@@ -128,7 +190,7 @@ export function EventInputForm({
                   </span>
                 </div>
                 <span className="text-xs text-zinc-400">{preset.description}</span>
-              </button>
+              </motion.button>
             );
           })}
         </div>
@@ -144,7 +206,7 @@ export function EventInputForm({
             id="event_type"
             type="text"
             required
-            placeholder="e.g., AI Developer Summit"
+            placeholder="e.g., College Tech Workshop"
             value={form.event_type}
             disabled={isStreaming}
             onChange={(e) => onChange({ ...form, event_type: e.target.value })}
@@ -172,15 +234,15 @@ export function EventInputForm({
 
         <div className="lg:col-span-2">
           <label htmlFor="event_budget" className="mb-1.5 block text-xs font-medium text-zinc-300">
-            Budget (USD)
+            Budget ({form.currency})
           </label>
           <div className="relative">
-            <DollarSign className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+            <CurrencyIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-500" />
             <input
               id="event_budget"
               type="number"
               min={100}
-              step={50}
+              step={form.currency === 'INR' ? 500 : 50}
               required
               value={form.budget}
               disabled={isStreaming}
@@ -227,13 +289,15 @@ export function EventInputForm({
               </button>
             </div>
           ) : (
-            <button
+            <motion.button
               type="submit"
+              whileHover={{ scale: 1.01 }}
+              whileTap={{ scale: 0.98 }}
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition hover:bg-indigo-400 focus:ring-2 focus:ring-indigo-400/50 focus:outline-none sm:w-auto"
             >
               <Play className="h-4 w-4 fill-current" />
               Plan Event
-            </button>
+            </motion.button>
           )}
         </div>
       </form>

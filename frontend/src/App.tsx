@@ -6,6 +6,7 @@ import { OutputTabs } from './components/OutputTabs';
 import type {
   AgentName,
   ChecklistItem,
+  EventPlan,
   EventRequest,
   FeedEntry,
   FinalPlanEvent,
@@ -24,10 +25,14 @@ export function App() {
   const [isFallbackMode, setIsFallbackMode] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [finalResult, setFinalResult] = useState<FinalPlanEvent | null>(null);
+  const [initialDraftPlan, setInitialDraftPlan] = useState<EventPlan | null>(null);
+  const [readinessScore, setReadinessScore] = useState<number | null>(null);
+  const [scoreProgression, setScoreProgression] = useState<number[]>([]);
   const [checklist, setChecklist] = useState<ChecklistItem[]>([]);
 
   const abortRef = useRef<AbortController | null>(null);
   const entryCounterRef = useRef(0);
+  const capturedInitialDraftRef = useRef(false);
 
   const nextId = () => {
     entryCounterRef.current += 1;
@@ -70,13 +75,22 @@ export function App() {
             },
           ]);
         } else if (evt.agent === 'Workhorse') {
+          const draftPlan = evt.plan ?? evt.data;
+          if (!capturedInitialDraftRef.current) {
+            capturedInitialDraftRef.current = true;
+            setInitialDraftPlan(draftPlan);
+          }
+          if (typeof evt.readiness_score === 'number') {
+            setReadinessScore(evt.readiness_score);
+          }
           setFeed((prev) => [
             ...prev,
             {
               id: nextId(),
               kind: 'workhorse_output',
               iteration: evt.iteration,
-              data: evt.data,
+              data: draftPlan,
+              readinessScore: evt.readiness_score,
               timestamp,
             },
           ]);
@@ -84,6 +98,11 @@ export function App() {
         break;
 
       case 'critique':
+        if (typeof evt.readiness_score === 'number') {
+          const score = evt.readiness_score;
+          setReadinessScore(score);
+          setScoreProgression((prev) => [...prev, score]);
+        }
         setFeed((prev) => [
           ...prev,
           {
@@ -93,6 +112,7 @@ export function App() {
             data: evt.data,
             deterministicIssues: evt.deterministic_issues ?? [],
             aiIssues: evt.ai_issues ?? [],
+            readinessScore: evt.readiness_score,
             timestamp,
           },
         ]);
@@ -116,6 +136,19 @@ export function App() {
       case 'final_plan':
         setActiveAgent(null);
         setFinalResult(evt);
+        if (evt.initial_plan) {
+          setInitialDraftPlan(evt.initial_plan);
+        }
+        if (evt.score_progression && evt.score_progression.length > 0) {
+          setScoreProgression(evt.score_progression);
+          setReadinessScore(
+            typeof evt.readiness_score === 'number'
+              ? evt.readiness_score
+              : evt.score_progression[evt.score_progression.length - 1],
+          );
+        } else if (typeof evt.readiness_score === 'number') {
+          setReadinessScore(evt.readiness_score);
+        }
         setChecklist(evt.plan.checklist.map((item) => ({ ...item })));
         setFeed((prev) => [
           ...prev,
@@ -125,6 +158,8 @@ export function App() {
             approved: evt.approved,
             iterations: evt.iterations,
             revisionsUsed: evt.revisions_used,
+            readinessScore: evt.readiness_score,
+            scoreProgression: evt.score_progression,
             timestamp,
           },
         ]);
@@ -138,9 +173,13 @@ export function App() {
       const controller = new AbortController();
       abortRef.current = controller;
 
+      capturedInitialDraftRef.current = false;
       setSubmittedRequest(request);
       setFeed([]);
       setFinalResult(null);
+      setInitialDraftPlan(null);
+      setReadinessScore(null);
+      setScoreProgression([]);
       setChecklist([]);
       setErrorMessage(null);
       setIsFallbackMode(false);
@@ -251,13 +290,18 @@ export function App() {
             activeAgent={activeAgent}
             activeIteration={activeIteration}
             budgetCap={submittedRequest.budget}
+            currency={submittedRequest.currency ?? 'INR'}
             isStreaming={isStreaming}
             errorMessage={errorMessage}
+            readinessScore={readinessScore}
+            scoreProgression={scoreProgression}
           />
 
           {finalResult && (
             <OutputTabs
               finalResult={finalResult}
+              initialDraftPlan={initialDraftPlan}
+              scoreProgression={scoreProgression}
               request={submittedRequest}
               checklist={checklist}
               onToggleChecklistItem={handleToggleChecklistItem}
