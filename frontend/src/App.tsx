@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { Bot, Sparkles } from 'lucide-react';
 import { AgentFeed } from './components/AgentFeed';
 import { DEMO_PRESETS, EventInputForm } from './components/EventInputForm';
@@ -216,100 +217,102 @@ export function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-100">
-      {/* Subtle Ambient Obsidian Glow */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-40 left-1/4 h-96 w-96 rounded-full bg-indigo-500/10 blur-3xl" />
-        <div className="absolute top-1/3 right-1/4 h-80 w-80 rounded-full bg-cyan-500/8 blur-3xl" />
-      </div>
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-[#09090b] text-zinc-100">
+        {/* Subtle Ambient Obsidian Glow */}
+        <div className="pointer-events-none fixed inset-0 overflow-hidden">
+          <div className="absolute -top-40 left-1/4 h-96 w-96 rounded-full bg-indigo-500/10 blur-3xl" />
+          <div className="absolute top-1/3 right-1/4 h-80 w-80 rounded-full bg-cyan-500/8 blur-3xl" />
+        </div>
 
-      <div className="relative mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
-        {/* Top Bar */}
-        <header className="mb-6 flex flex-col justify-between gap-4 border-b border-zinc-800/80 pb-5 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-500/40 bg-indigo-500/15 text-indigo-300 shadow-inner">
-              <Bot className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold tracking-tight text-white sm:text-xl">
-                  The Agent Trio
-                </h1>
-                <span className="inline-flex items-center gap-1 rounded-full border border-zinc-700/80 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-300">
-                  <Sparkles className="h-2.5 w-2.5 text-indigo-400" />
-                  AI Event Planner
-                </span>
+        <div className="relative mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+          {/* Top Bar */}
+          <header className="mb-6 flex flex-col justify-between gap-4 border-b border-zinc-800/80 pb-5 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-500/40 bg-indigo-500/15 text-indigo-300 shadow-inner">
+                <Bot className="h-5 w-5" />
               </div>
-              <p className="text-xs text-zinc-400">
-                Multi-agent orchestration with deterministic Python validation &amp; revision loops
-              </p>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-lg font-bold tracking-tight text-white sm:text-xl">
+                    The Agent Trio
+                  </h1>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-zinc-700/80 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-300">
+                    <Sparkles className="h-2.5 w-2.5 text-indigo-400" />
+                    AI Event Planner
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-400">
+                  Multi-agent orchestration with deterministic Python validation &amp; revision loops
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {isFallbackMode && (
-              <span className="rounded-full border border-cyan-500/35 bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-300">
-                Cached Demo Mode Active
-              </span>
-            )}
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
-                isStreaming
-                  ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-300'
-                  : finalResult
-                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-                    : 'border-zinc-800 bg-zinc-900/80 text-zinc-400'
-              }`}
-            >
+            <div className="flex flex-wrap items-center gap-2">
+              {isFallbackMode && (
+                <span className="rounded-full border border-cyan-500/35 bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-300">
+                  Cached Demo Mode Active
+                </span>
+              )}
               <span
-                className={`h-1.5 w-1.5 rounded-full ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${
                   isStreaming
-                    ? 'animate-pulse bg-indigo-400'
+                    ? 'border-indigo-500/40 bg-indigo-500/15 text-indigo-300'
                     : finalResult
-                      ? 'bg-emerald-400'
-                      : 'bg-zinc-500'
+                      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                      : 'border-zinc-800 bg-zinc-900/80 text-zinc-400'
                 }`}
-              />
-              {isStreaming ? 'Streaming SSE' : finalResult ? 'Plan Ready' : 'Standby'}
-            </span>
-          </div>
-        </header>
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    isStreaming
+                      ? 'animate-pulse bg-indigo-400'
+                      : finalResult
+                        ? 'bg-emerald-400'
+                        : 'bg-zinc-500'
+                  }`}
+                />
+                {isStreaming ? 'Streaming SSE' : finalResult ? 'Plan Ready' : 'Standby'}
+              </span>
+            </div>
+          </header>
 
-        {/* Main Content Stack */}
-        <main className="space-y-6">
-          <EventInputForm
-            form={form}
-            isStreaming={isStreaming}
-            onChange={setForm}
-            onSubmit={startPlanning}
-            onCancel={handleCancel}
-          />
-
-          <AgentFeed
-            entries={feed}
-            activeAgent={activeAgent}
-            activeIteration={activeIteration}
-            budgetCap={submittedRequest.budget}
-            currency={submittedRequest.currency ?? 'INR'}
-            isStreaming={isStreaming}
-            errorMessage={errorMessage}
-            readinessScore={readinessScore}
-            scoreProgression={scoreProgression}
-          />
-
-          {finalResult && (
-            <OutputTabs
-              finalResult={finalResult}
-              initialDraftPlan={initialDraftPlan}
-              scoreProgression={scoreProgression}
-              request={submittedRequest}
-              checklist={checklist}
-              onToggleChecklistItem={handleToggleChecklistItem}
+          {/* Main Content Stack */}
+          <main className="space-y-6">
+            <EventInputForm
+              form={form}
+              isStreaming={isStreaming}
+              onChange={setForm}
+              onSubmit={startPlanning}
+              onCancel={handleCancel}
             />
-          )}
-        </main>
+
+            <AgentFeed
+              entries={feed}
+              activeAgent={activeAgent}
+              activeIteration={activeIteration}
+              budgetCap={submittedRequest.budget}
+              currency={submittedRequest.currency ?? 'INR'}
+              isStreaming={isStreaming}
+              errorMessage={errorMessage}
+              readinessScore={readinessScore}
+              scoreProgression={scoreProgression}
+            />
+
+            {finalResult && (
+              <OutputTabs
+                finalResult={finalResult}
+                initialDraftPlan={initialDraftPlan}
+                scoreProgression={scoreProgression}
+                request={submittedRequest}
+                checklist={checklist}
+                onToggleChecklistItem={handleToggleChecklistItem}
+              />
+            )}
+          </main>
+        </div>
       </div>
-    </div>
+    </MotionConfig>
   );
 }
 

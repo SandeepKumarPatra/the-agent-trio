@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef } from 'react';
+import { type CSSProperties, Fragment, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -68,6 +68,14 @@ const CARD_SPRING = {
   damping: 28,
 };
 
+const FEED_ENTRY_MOTION = {
+  layout: 'position' as const,
+  initial: { opacity: 0, y: 12 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -8 },
+  transition: CARD_SPRING,
+};
+
 interface PipelineConnectorProps {
   variant: 'forward' | 'bidirectional';
   forwardActive: boolean;
@@ -121,25 +129,13 @@ function PipelineConnector({
 
         {/* Animated forward flow */}
         {(forwardActive || forwardCompleted) && (
-          <motion.path
+          <path
             d={variant === 'forward' ? 'M 2 24 L 66 24' : 'M 2 16 L 66 16'}
             stroke={forwardActive ? `url(#fwd-grad-${variant})` : strokeColor}
             strokeWidth="2.2"
             strokeLinecap="round"
-            strokeDasharray="5 5"
-            initial={{ pathLength: 0, strokeDashoffset: 0 }}
-            animate={{
-              pathLength: 1,
-              strokeDashoffset: forwardActive ? [0, -20] : 0,
-            }}
-            transition={{
-              pathLength: { duration: 0.45, ease: 'easeOut' },
-              strokeDashoffset: {
-                repeat: forwardActive ? Infinity : 0,
-                duration: 0.9,
-                ease: 'linear',
-              },
-            }}
+            strokeDasharray="6 6"
+            className={forwardActive ? 'dash-flow' : undefined}
           />
         )}
 
@@ -177,29 +173,14 @@ function PipelineConnector({
             />
             {revisionActive && (
               <>
-                <motion.path
+                <path
                   d="M 66 28 Q 36 47 6 28"
                   stroke="url(#rev-grad)"
                   strokeWidth="2.4"
                   strokeLinecap="round"
-                  strokeDasharray="6 5"
+                  strokeDasharray="6 6"
                   fill="none"
-                  animate={{
-                    strokeDashoffset: revisionPulsing ? [0, 22] : 0,
-                    opacity: revisionPulsing ? [0.65, 1, 0.65] : 0.85,
-                  }}
-                  transition={{
-                    strokeDashoffset: {
-                      repeat: revisionPulsing ? Infinity : 0,
-                      duration: 0.95,
-                      ease: 'linear',
-                    },
-                    opacity: {
-                      repeat: revisionPulsing ? Infinity : 0,
-                      duration: 1.2,
-                      ease: 'easeInOut',
-                    },
-                  }}
+                  className={revisionPulsing ? 'dash-flow' : undefined}
                   style={{
                     filter: 'drop-shadow(0 0 6px rgba(245, 158, 11, 0.65))',
                   }}
@@ -247,6 +228,8 @@ export function AgentFeed({
   scoreProgression,
 }: AgentFeedProps) {
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const [daRejectFlash, setDaRejectFlash] = useState(false);
+  const prevRejectionCountRef = useRef(0);
 
   useEffect(() => {
     if (isStreaming && bottomRef.current) {
@@ -254,13 +237,39 @@ export function AgentFeed({
     }
   }, [entries.length, isStreaming]);
 
+  const rejectedCritiqueCount = entries.filter(
+    (e) => e.kind === 'critique' && !e.data.approved,
+  ).length;
+  const revisionTriggeredCount = entries.filter((e) => e.kind === 'revision_triggered').length;
+  const rejectionEventCount = Math.max(rejectedCritiqueCount, revisionTriggeredCount);
+
+  useEffect(() => {
+    if (rejectionEventCount === 0) {
+      prevRejectionCountRef.current = 0;
+      setDaRejectFlash(false);
+      return;
+    }
+    if (rejectionEventCount > prevRejectionCountRef.current) {
+      prevRejectionCountRef.current = rejectionEventCount;
+      setDaRejectFlash(true);
+      const timer = window.setTimeout(() => {
+        setDaRejectFlash(false);
+      }, 900);
+      return () => window.clearTimeout(timer);
+    }
+  }, [rejectionEventCount]);
+
   const hasMastermindOutput = entries.some((e) => e.kind === 'mastermind_output');
   const hasWorkhorseOutput = entries.some((e) => e.kind === 'workhorse_output');
   const hasCritiqueOutput = entries.some((e) => e.kind === 'critique');
+  const finalEntry = entries.find(
+    (e): e is Extract<FeedEntry, { kind: 'final_plan' }> => e.kind === 'final_plan',
+  );
   const hasRevisionTriggered =
     activeIteration > 0 || entries.some((e) => e.kind === 'revision_triggered');
   const isRevisionPulsing =
     hasRevisionTriggered &&
+    !finalEntry &&
     (isStreaming ? activeAgent === 'Workhorse' || activeAgent === "Devil's Advocate" : false);
 
   return (
@@ -305,24 +314,15 @@ export function AgentFeed({
               (stage.name === 'Workhorse' && hasWorkhorseOutput) ||
               (stage.name === "Devil's Advocate" && hasCritiqueOutput);
 
+            const isFlashingReject = stage.name === "Devil's Advocate" && daRejectFlash;
+
             return (
               <Fragment key={stage.name}>
-                <motion.div
-                  animate={
+                <div
+                  style={
                     isActive
-                      ? {
-                          boxShadow: [
-                            `0 0 0 1px ${stage.glowColor}, 0 0 12px ${stage.glowColor}`,
-                            `0 0 0 2px ${stage.glowColor}, 0 0 24px ${stage.glowColor}`,
-                            `0 0 0 1px ${stage.glowColor}, 0 0 12px ${stage.glowColor}`,
-                          ],
-                        }
-                      : { boxShadow: '0 0 0 0px rgba(0,0,0,0)' }
-                  }
-                  transition={
-                    isActive
-                      ? { repeat: Infinity, duration: 1.6, ease: 'easeInOut' }
-                      : { duration: 0.25 }
+                      ? ({ '--glow-color': stage.glowColor } as CSSProperties)
+                      : undefined
                   }
                   className={`relative flex flex-1 items-center gap-2.5 rounded-xl border px-3 py-2.5 transition-colors ${
                     isActive
@@ -330,7 +330,7 @@ export function AgentFeed({
                       : hasOutput
                         ? 'border-zinc-700/80 bg-zinc-950/75'
                         : 'border-zinc-800/70 bg-zinc-950/40 opacity-75'
-                  }`}
+                  } ${isFlashingReject ? 'reject-flash' : isActive ? 'agent-glow' : ''}`}
                 >
                   <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900/95">
                     {isActive && (
@@ -362,7 +362,7 @@ export function AgentFeed({
                     </div>
                     <p className="truncate text-[11px] text-zinc-400">{stage.role}</p>
                   </div>
-                </motion.div>
+                </div>
 
                 {index === 0 && (
                   <PipelineConnector
@@ -401,15 +401,37 @@ export function AgentFeed({
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              className="mt-2.5 flex items-center gap-2 text-[11px] text-amber-300/90"
+              className={`mt-2.5 flex items-center gap-2 text-[11px] ${
+                finalEntry?.approved === true
+                  ? 'text-emerald-300'
+                  : finalEntry?.approved === false
+                    ? 'text-amber-300'
+                    : 'text-amber-300/90'
+              }`}
             >
-              <RefreshCw
-                className={`h-3 w-3 ${isRevisionPulsing ? 'animate-spin' : ''}`}
-              />
-              <span>
-                Feedback arc active: Devil&apos;s Advocate routed issues back to Workhorse for
-                automated revision
-              </span>
+              {finalEntry ? (
+                finalEntry.approved ? (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                    <span>Revision complete: Devil&apos;s Advocate approved the revised plan.</span>
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                    <span>Advisories attached: Finalized at max revisions with advisory notes.</span>
+                  </>
+                )
+              ) : (
+                <>
+                  <RefreshCw
+                    className={`h-3 w-3 shrink-0 ${isRevisionPulsing ? 'animate-spin' : ''}`}
+                  />
+                  <span>
+                    Feedback arc active: Devil&apos;s Advocate routed issues back to Workhorse for
+                    automated revision
+                  </span>
+                </>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -435,10 +457,7 @@ export function AgentFeed({
               return (
                 <motion.div
                   key={entry.id}
-                  layout="position"
-                  initial={{ opacity: 0, y: 10, scale: 0.985 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={CARD_SPRING}
+                  {...FEED_ENTRY_MOTION}
                   className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs ${
                     isRevisionWorkhorse
                       ? 'border-amber-500/30 bg-amber-500/5 text-amber-200'
@@ -466,10 +485,7 @@ export function AgentFeed({
               return (
                 <motion.div
                   key={entry.id}
-                  layout="position"
-                  initial={{ opacity: 0, y: 12, scale: 0.985 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={CARD_SPRING}
+                  {...FEED_ENTRY_MOTION}
                   className="rounded-xl border border-sky-500/30 bg-sky-950/15 p-4"
                 >
                   <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -537,10 +553,7 @@ export function AgentFeed({
               return (
                 <motion.div
                   key={entry.id}
-                  layout="position"
-                  initial={{ opacity: 0, y: 12, scale: 0.985 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={CARD_SPRING}
+                  {...FEED_ENTRY_MOTION}
                   className={`rounded-xl border p-4 ${
                     isRevision
                       ? 'border-emerald-500/40 bg-emerald-950/20'
@@ -607,14 +620,11 @@ export function AgentFeed({
               return (
                 <motion.div
                   key={entry.id}
-                  layout="position"
-                  initial={{ opacity: 0, y: 12, scale: 0.985 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={CARD_SPRING}
+                  {...FEED_ENTRY_MOTION}
                   className={`rounded-xl border p-4 ${
                     entry.data.approved
                       ? 'border-emerald-500/35 bg-emerald-950/15'
-                      : 'border-amber-500/35 bg-amber-950/10'
+                      : 'reject-flash border-amber-500/35 bg-amber-950/10'
                   }`}
                 >
                   <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -691,11 +701,8 @@ export function AgentFeed({
               return (
                 <motion.div
                   key={entry.id}
-                  layout="position"
-                  initial={{ opacity: 0, x: -10, scale: 0.985 }}
-                  animate={{ opacity: 1, x: 0, scale: 1 }}
-                  transition={CARD_SPRING}
-                  className="flex flex-col gap-1.5 rounded-xl border border-amber-500/40 bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-indigo-500/10 px-4 py-3"
+                  {...FEED_ENTRY_MOTION}
+                  className="reject-flash flex flex-col gap-1.5 rounded-xl border border-amber-500/40 bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-indigo-500/10 px-4 py-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs font-semibold text-amber-200">
@@ -715,10 +722,7 @@ export function AgentFeed({
             return (
               <motion.div
                 key={entry.id}
-                layout="position"
-                initial={{ opacity: 0, y: 12, scale: 0.985 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={CARD_SPRING}
+                {...FEED_ENTRY_MOTION}
                 className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 ${
                   entry.approved
                     ? 'border-emerald-500/40 bg-emerald-500/10'

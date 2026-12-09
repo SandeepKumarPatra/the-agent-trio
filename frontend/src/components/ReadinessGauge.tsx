@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { animate, motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { animate, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Gauge } from 'lucide-react';
 
 interface ReadinessGaugeProps {
@@ -39,43 +39,65 @@ function getScoreTone(score: number): {
 }
 
 export function ReadinessGauge({ score, progression = [], compact = false }: ReadinessGaugeProps) {
+  const prefersReducedMotion = useReducedMotion();
   const clampedTarget = score !== null ? Math.max(0, Math.min(100, Math.round(score))) : 0;
-  const [displayScore, setDisplayScore] = useState(clampedTarget);
+  const firstScore =
+    progression.length > 0 ? Math.max(0, Math.min(100, Math.round(progression[0]))) : null;
+  const hasJump =
+    firstScore !== null && progression.length >= 2 && firstScore !== clampedTarget;
+  const initialStart = score === null ? 0 : hasJump && firstScore !== null ? firstScore : 0;
+
+  const [displayScore, setDisplayScore] = useState(() =>
+    prefersReducedMotion ? clampedTarget : initialStart,
+  );
+  const animatedScoreRef = useRef(prefersReducedMotion ? clampedTarget : initialStart);
 
   useEffect(() => {
     if (score === null) {
+      animatedScoreRef.current = 0;
       setDisplayScore(0);
       return;
     }
-    const controls = animate(displayScore, clampedTarget, {
-      duration: 0.75,
+    if (prefersReducedMotion) {
+      animatedScoreRef.current = clampedTarget;
+      setDisplayScore(clampedTarget);
+      return;
+    }
+    const controls = animate(animatedScoreRef.current, clampedTarget, {
+      duration: 0.8,
       ease: [0.22, 1, 0.36, 1],
-      onUpdate: (latest) => setDisplayScore(Math.round(latest)),
+      onUpdate: (latest) => {
+        animatedScoreRef.current = latest;
+        setDisplayScore(Math.round(latest));
+      },
+      onComplete: () => {
+        animatedScoreRef.current = clampedTarget;
+        setDisplayScore(clampedTarget);
+      },
     });
     return () => controls.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clampedTarget, score]);
+  }, [clampedTarget, prefersReducedMotion, score]);
 
   if (score === null) {
     return null;
   }
 
   const tone = getScoreTone(clampedTarget);
-  const firstScore = progression.length > 0 ? Math.round(progression[0]) : null;
-  const hasJump =
-    firstScore !== null && progression.length >= 2 && firstScore !== clampedTarget;
 
   const size = compact ? 46 : 64;
   const strokeWidth = compact ? 4.5 : 5.5;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
+  const initialDashOffset = circumference * (1 - initialStart / 100);
   const dashOffset = circumference * (1 - clampedTarget / 100);
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.94 }}
+      initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94 }}
       animate={{ opacity: 1, scale: 1 }}
-      transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+      transition={
+        prefersReducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 360, damping: 28 }
+      }
       className="flex items-center gap-3 rounded-xl border border-zinc-800/90 bg-zinc-950/75 px-3 py-2 shadow-inner"
     >
       {/* Circular SVG Arc Gauge */}
@@ -98,16 +120,22 @@ export function ReadinessGauge({ score, progression = [], compact = false }: Rea
             strokeWidth={strokeWidth}
             strokeLinecap="round"
             strokeDasharray={circumference}
-            initial={{ strokeDashoffset: circumference }}
+            initial={{ strokeDashoffset: prefersReducedMotion ? dashOffset : initialDashOffset }}
             animate={{ strokeDashoffset: dashOffset }}
-            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { duration: 0.8, ease: [0.22, 1, 0.36, 1] }
+            }
             style={{
               filter: `drop-shadow(0 0 6px ${tone.stroke}66)`,
             }}
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-          <span className={`font-mono font-bold ${compact ? 'text-xs' : 'text-sm'} ${tone.text}`}>
+          <span
+            className={`font-mono font-bold tabular-nums ${compact ? 'text-xs' : 'text-sm'} ${tone.text}`}
+          >
             {displayScore}
           </span>
           {!compact && <span className="text-[9px] text-zinc-500">/100</span>}
